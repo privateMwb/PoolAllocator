@@ -111,7 +111,10 @@ template <bool EnableStats = false> class Pool {
      * `FreeNode`.
      * @param blockCount Number of blocks to allocate. Must be greater than 0.
      * @param alignment Alignment guaranteed for every block. Must be a
-     * power of two. Defaults to `alignof(std::max_align_t)`.
+     * power of two. Defaults to `alignof(std::max_align_t)`. A value below
+     * `alignof(void*)` is raised to it, because every free block holds a
+     * pointer: the blocks are then aligned (and padded) to `alignof(void*)`,
+     * and `blockStride()` reflects that.
      * @throws std::bad_alloc if the backing allocation fails.
      * @details Makes a single `stride * blockCount`-byte allocation and
      * leaves every block virgin. No per-block initialization happens here
@@ -249,6 +252,16 @@ template <bool EnableStats = false> class Pool {
   private:
     /// @brief Returns whether `value` is a power of two (`0` is not).
     [[nodiscard]] static constexpr bool isPowerOfTwo(std::size_t value) noexcept;
+
+    /**
+     * @brief Returns the alignment the pool really uses: `alignment`, but at
+     * least `alignof(FreeNode)`.
+     * @details A free block stores a `FreeNode` at its start, so every block
+     * must be aligned for one. Without this, an alignment of 1, 2 or 4 would
+     * put the free-list pointer at a misaligned address (undefined behaviour,
+     * and a fault on strict-alignment CPUs).
+     */
+    [[nodiscard]] static constexpr std::size_t effectiveAlignment(std::size_t alignment) noexcept;
 
     /**
      * @brief Rounds `value` up to the nearest multiple of `alignment`.

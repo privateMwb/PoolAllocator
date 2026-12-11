@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- An alignment below `alignof(void*)` (1, 2 or 4 on a 64-bit target) is now raised to
+  it. Every free block stores a free-list pointer at its start, so such a pool put
+  that pointer at a misaligned address whenever the stride was not a multiple of the
+  pointer size: undefined behaviour, and a fault on strict-alignment CPUs. The
+  constructor now aligns and pads every block to at least `alignof(void*)`;
+  `blockStride()` reports the padded stride. Alignments of `alignof(void*)` and above
+  behave exactly as before. Found by ProofBench's alignment claim.
+
 ### Added
 - Differential fuzz harness (`fuzz/fuzz_pool.cpp`) run under ASan and UBSan
   via ClusterFuzzLite on relevant pull requests and on a nightly schedule.

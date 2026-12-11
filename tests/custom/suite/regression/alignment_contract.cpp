@@ -44,10 +44,41 @@ static void every_block_in_pool_honors_alignment() {
     }
 }
 
+// Verifies an alignment below alignof(void*) is raised to it: every free block
+// holds a pointer, so every block must be aligned for one. Blocks of 9 bytes at
+// alignment 1 would otherwise sit at addresses that are not multiples of 8.
+static void alignment_below_pointer_alignment_is_raised() {
+    for (std::size_t alignment : {std::size_t{1}, std::size_t{2}, std::size_t{4}}) {
+        Pool<> pool(sizeof(void*) + 1, 5, alignment);
+        CHK(pool.blockStride() % alignof(void*) == 0);
+        CHK(pool.blockStride() >= sizeof(void*) + 1);
+
+        void* blocks[5];
+        for (void*& b : blocks) {
+            b = pool.allocate();
+            CHK(b != nullptr);
+            CHK(reinterpret_cast<std::uintptr_t>(b) % alignof(void*) == 0);
+        }
+        // Freeing writes a free-list pointer into each block, and reuse reads it back.
+        for (void* b : blocks)
+            pool.deallocate(b);
+        for (int i = 4; i >= 0; --i)
+            CHK(pool.allocate() == blocks[i]);
+    }
+}
+
+// Verifies an alignment that is already large enough is left alone.
+static void alignment_at_or_above_pointer_alignment_is_unchanged() {
+    Pool<> pool(sizeof(void*) + 1, 4, 2 * alignof(void*));
+    CHK(pool.blockStride() == 2 * alignof(void*));
+}
+
 // Executes all alignment-contract test cases.
 static void run_tests() {
     RUN(minimum_valid_alignment_succeeds);
     RUN(large_alignment_is_honored);
+    RUN(alignment_below_pointer_alignment_is_raised);
+    RUN(alignment_at_or_above_pointer_alignment_is_unchanged);
     RUN(every_block_in_pool_honors_alignment);
 }
 
