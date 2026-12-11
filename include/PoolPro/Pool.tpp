@@ -32,7 +32,7 @@ namespace PoolPro {
 template <bool EnableStats>
 Pool<EnableStats>::Pool(std::size_t blockSize, std::size_t blockCount, std::size_t alignment)
     : blockSize_(blockSize), stride_(validateAndComputeStride(blockSize, blockCount, alignment)),
-      blockCount_(blockCount), alignment_(alignment),
+      blockCount_(blockCount), alignment_(effectiveAlignment(alignment)),
       memory_(allocateStorage(stride_, blockCount_, alignment_)),
       memoryEnd_(memory_ + stride_ * blockCount_), freeList_(nullptr), watermark_(0),
       freeBlockCount_(blockCount_), strideIsPow2_(isPowerOfTwo(stride_)),
@@ -277,6 +277,11 @@ constexpr bool Pool<EnableStats>::isPowerOfTwo(std::size_t value) noexcept {
 }
 
 template <bool EnableStats>
+constexpr std::size_t Pool<EnableStats>::effectiveAlignment(std::size_t alignment) noexcept {
+    return alignment < alignof(FreeNode) ? alignof(FreeNode) : alignment;
+}
+
+template <bool EnableStats>
 constexpr std::size_t Pool<EnableStats>::alignForward(std::size_t value,
                                                       std::size_t alignment) noexcept {
     return (value + alignment - 1) & ~(alignment - 1);
@@ -289,7 +294,7 @@ constexpr std::size_t Pool<EnableStats>::validateAndComputeStride(std::size_t bl
     AP_PRE(blockCount > 0);
     AP_PRE(isPowerOfTwo(alignment));
     AP_PRE(blockSize >= sizeof(FreeNode));
-    return alignForward(blockSize, alignment);
+    return alignForward(blockSize, effectiveAlignment(alignment));
 }
 
 template <bool EnableStats>
